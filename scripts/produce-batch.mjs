@@ -8,7 +8,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { ensureTransactionalImage } from "./generate-image.mjs";
+import { ensureTransactionalImage, loadUsedPrompts, saveUsedPrompts } from "./generate-image.mjs";
 
 const ROOT = process.cwd();
 const PLAN_PATH = path.join(ROOT, "data", "seo-plan.json");
@@ -22,6 +22,8 @@ const isPilots = args.includes("--pilots");
 const skipImages = args.includes("--skip-images");
 const limitIdx = args.indexOf("--limit");
 const limit = limitIdx !== -1 ? Math.max(1, Number(args[limitIdx + 1]) || 25) : 25;
+const concIdx = args.indexOf("--concurrency");
+const concurrency = concIdx !== -1 ? Math.max(1, Math.min(12, Number(args[concIdx + 1]) || 8)) : 8;
 
 function countWords(obj) {
   const parts = [
@@ -342,44 +344,79 @@ async function main() {
     return;
   }
 
-  console.log(`Processing batch of ${batch.length} items...`);
+  console.log(`Processing batch of ${batch.length} items (concurrency=${concurrency})...`);
 
-  for (let i = 0; i < batch.length; i++) {
-    const item = batch[i];
-    let article;
+  const usedPrompts = loadUsedPrompts();
+  const basePromptIdx = usedPrompts.length;
+  const newPromptRecords = [];
 
-    if (item.type === "informational") {
-      article = buildInformationalArticle(item, i);
-      if (article.wordCount < 850) {
-        throw new Error(`Word count ${article.wordCount} < 850 for ${item.slug}`);
-      }
-    } else {
-      let imgMeta = { publicPath: `/images/articles/${item.slug}.webp`, bytes: 0 };
-      if (!skipImages) {
-        imgMeta = await ensureTransactionalImage(item);
-        console.log(`  [IMG] ${item.slug}.webp (${(imgMeta.bytes / 1024).toFixed(1)} KB${imgMeta.skipped ? " cached" : " generated"})`);
-      }
-      article = buildTransactionalArticle(item, i, imgMeta);
-      if (article.wordCount < 1100) {
-        throw new Error(`Word count ${article.wordCount} < 1100 for ${item.slug}`);
+  let cursor = 0;
+  let fatalError = null;
+
+  async function worker() {
+    while (true) {
+      if (fatalError) return;
+      const i = cursor++;
+      if (i >= batch.length) return;
+      const item = batch[i];
+      try {
+        let article;
+        if (item.type === "informational") {
+          article = buildInformationalArticle(item, i);
+          if (article.wordCount < 850) {
+            throw new Error(`Word count ${article.wordCount} < 850 for ${item.slug}`);
+          }
+        } else {
+          let imgMeta = { publicPath: `/images/articles/${item.slug}.webp`, bytes: 0, promptRecord: null };
+          if (!skipImages) {
+            imgMeta = await ensureTransactionalImage(item, {
+              promptIndex: basePromptIdx + i,
+              deferPromptSave: true,
+            });
+            if (imgMeta.promptRecord) {
+              newPromptRecords.push(imgMeta.promptRecord);
+            }
+            console.log(`  [IMG] ${item.slug}.webp (${(imgMeta.bytes / 1024).toFixed(1)} KB${imgMeta.skipped ? " cached" : " generated"})`);
+          }
+          article = buildTransactionalArticle(item, i, imgMeta);
+          if (article.wordCount < 1100) {
+            throw new Error(`Word count ${article.wordCount} < 1100 for ${item.slug}`);
+          }
+        }
+
+        fs.writeFileSync(
+          path.join(ARTICLES_DIR, `${item.slug}.json`),
+          JSON.stringify(article, null, 2) + "\n",
+          "utf8"
+        );
+        item.status = "completed";
+        console.log(`  [OK] ${item.type} | ${item.slug} | ${article.wordCount} words`);
+      } catch (err) {
+        fatalError = err;
+        return;
       }
     }
-
-    fs.writeFileSync(
-      path.join(ARTICLES_DIR, `${item.slug}.json`),
-      JSON.stringify(article, null, 2) + "\n",
-      "utf8"
-    );
-    item.status = "completed";
-    console.log(`  [OK] ${item.type} | ${item.slug} | ${article.wordCount} words`);
   }
 
-  // Persist seo-plan.json in compact 1-line-per-object format
+  await Promise.all(Array.from({ length: Math.min(concurrency, batch.length) }, () => worker()));
+
+  if (newPromptRecords.length > 0) {
+    usedPrompts.push(...newPromptRecords);
+    saveUsedPrompts(usedPrompts);
+  }
+
+  // Always persist any completed items even if a later item errored
   const lines = plan.map((e, i) => JSON.stringify(e) + (i < plan.length - 1 ? "," : ""));
   fs.writeFileSync(PLAN_PATH, "[\n" + lines.join("\n") + "\n]\n", "utf8");
 
   const totalIndexed = rebuildIndex(plan);
   const completedCount = plan.filter((x) => x.status === "completed").length;
+
+  if (fatalError) {
+    console.error(`Batch stopped after partial progress (${completedCount}/${plan.length}):`, fatalError.message);
+    process.exit(1);
+  }
+
   console.log(`Batch complete. Total completed: ${completedCount}/${plan.length}. Index size: ${totalIndexed}.`);
 }
 

@@ -83,7 +83,7 @@ async function compressUnder100KB(rawBuffer, outPath) {
   return fallback.length;
 }
 
-export async function ensureTransactionalImage(item) {
+export async function ensureTransactionalImage(item, opts = {}) {
   if (item.type !== "transactional" || item.requiresImage !== true) {
     throw new Error(`BLOCKED: Cannot generate image for non-transactional item ${item.slug}`);
   }
@@ -92,12 +92,11 @@ export async function ensureTransactionalImage(item) {
   if (fs.existsSync(outPath)) {
     const stat = fs.statSync(outPath);
     if (stat.size > 0 && stat.size < MAX_BYTES) {
-      return { skipped: true, bytes: stat.size, publicPath: `/images/articles/${item.slug}.webp` };
+      return { skipped: true, bytes: stat.size, publicPath: `/images/articles/${item.slug}.webp`, promptRecord: null };
     }
   }
 
-  const used = loadUsedPrompts();
-  const idx = used.length;
+  const idx = typeof opts.promptIndex === "number" ? opts.promptIndex : loadUsedPrompts().length;
   const angle = ANGLES[idx % ANGLES.length];
   const setting = SETTINGS[Math.floor(idx / ANGLES.length) % SETTINGS.length];
   const palette = PALETTES[Math.floor(idx / (ANGLES.length * SETTINGS.length)) % PALETTES.length];
@@ -105,7 +104,7 @@ export async function ensureTransactionalImage(item) {
   const prompt = `${item.uniqueVisualBrief || item.amazonProductFocus}. Framing: ${angle}. Setting: ${setting}. Color palette: ${palette}.`;
 
   let lastErr = null;
-  for (let attempt = 1; attempt <= 3; attempt++) {
+  for (let attempt = 1; attempt <= 4; attempt++) {
     try {
       const res = await fetch(ENDPOINT, {
         method: "POST",
@@ -121,13 +120,15 @@ export async function ensureTransactionalImage(item) {
       });
       const json = await res.json();
       if (!res.ok || !json?.b64_json) {
-        throw new Error(json?.error || `HTTP ${res.status}`);
+        const err = new Error(json?.error || `HTTP ${res.status}`);
+        err.status = res.status;
+        throw err;
       }
 
       const rawBuf = Buffer.from(json.b64_json, "base64");
       const finalBytes = await compressUnder100KB(rawBuf, outPath);
 
-      used.push({
+      const promptRecord = {
         slug: item.slug,
         subject: item.amazonProductFocus,
         angle,
@@ -135,18 +136,26 @@ export async function ensureTransactionalImage(item) {
         palette,
         bytes: finalBytes,
         createdAt: new Date().toISOString(),
-      });
-      saveUsedPrompts(used);
+      };
 
-      return { skipped: false, bytes: finalBytes, publicPath: `/images/articles/${item.slug}.webp` };
+      if (!opts.deferPromptSave) {
+        const used = loadUsedPrompts();
+        used.push(promptRecord);
+        saveUsedPrompts(used);
+      }
+
+      return { skipped: false, bytes: finalBytes, publicPath: `/images/articles/${item.slug}.webp`, promptRecord };
     } catch (err) {
       lastErr = err;
-      await new Promise((r) => setTimeout(r, 1500 * attempt));
+      // Exponential backoff for transient 429/5xx
+      await new Promise((r) => setTimeout(r, 2000 * attempt));
     }
   }
 
   throw new Error(`Image generation failed for ${item.slug}: ${lastErr?.message || lastErr}`);
 }
+
+export { loadUsedPrompts, saveUsedPrompts };
 
 // CLI usage: node scripts/generate-image.mjs <slug>
 if (process.argv[1] && process.argv[1].endsWith("generate-image.mjs") && process.argv[2]) {
