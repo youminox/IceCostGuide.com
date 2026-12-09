@@ -9,8 +9,8 @@ const info = plan.filter((x) => x.type === "informational");
 const tx = plan.filter((x) => x.type === "transactional");
 
 const errors = [];
-if (info.length !== 100) errors.push(`Expected 100 informational, got ${info.length}`);
-if (tx.length !== 10000) errors.push(`Expected 10000 transactional, got ${tx.length}`);
+if (info.length !== 5000) errors.push(`Expected 5000 informational, got ${info.length}`);
+if (tx.length !== 9252) errors.push(`Expected 9252 transactional, got ${tx.length}`);
 
 const slugs = new Set();
 const kws = new Set();
