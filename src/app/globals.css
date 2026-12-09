@@ -1,0 +1,104 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+:root {
+  --ice-navy: #0b192c;
+  --ice-navy-2: #06101d;
+  --ice-blue: #0284c7;
+  --ice-blue-deep: #0369a1;
+  --ice-cyan: #06b6d4;
+  --ice-frost: #f0f9ff;
+  --ice-mint: #10b981;
+  --ice-ink: #0f172a;
+  --ice-muted: #475569;
+  --ice-line: #dbeafe;
+  --display: var(--font-display), "Fraunces", Georgia, serif;
+  --body: var(--font-sans), "Inter", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 84px;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    margin: 0;
+    font-family: var(--body);
+    color: var(--ice-ink);
+    background: #f6f9fc;
+    line-height: 1.65;
+    overflow-x: hidden;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--display);
+    letter-spacing: -0.02em;
+  }
+}
+
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+@layer components {
+  .wrap {
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding-left: clamp(16px, 4vw, 32px);
+    padding-right: clamp(16px, 4vw, 32px);
+  }
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    font-weight: 700;
+    padding: 0.85rem 1.5rem;
+    border-radius: 9999px;
+    color: #fff;
+    background: linear-gradient(135deg, var(--ice-blue) 0%, var(--ice-blue-deep) 100%);
+    box-shadow: 0 12px 26px -12px rgba(2, 132, 199, 0.65);
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    text-decoration: none;
+  }
+  .btn-primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 18px 32px -12px rgba(2, 132, 199, 0.8);
+  }
+  .btn-amazon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    font-weight: 700;
+    padding: 0.78rem 1.35rem;
+    border-radius: 0.75rem;
+    color: #0f172a;
+    background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+    box-shadow: 0 8px 20px -10px rgba(245, 158, 11, 0.65);
+    transition: transform 0.16s ease, filter 0.16s ease;
+    text-decoration: none;
+  }
+  .btn-amazon:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.03);
+  }
+}
+
+.reveal-up {
+  opacity: 0;
+  transform: translateY(22px);
+}
