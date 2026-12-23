@@ -14,8 +14,18 @@ export default function Footer() {
             <p className="mt-3 max-w-md text-sm leading-relaxed text-slate-400">
               Independent US commercial ice cost modeling, peak-day demand sizing guides, and brand comparisons for coffee shops, beverage stands, and catering operators.
             </p>
-            <p className="mt-3 text-xs text-slate-400">
-              Owned and operated by <strong className="text-slate-200">{LEGAL_OWNER.name}</strong> ({LEGAL_OWNER.location}) ·{" "}
+            <p className="mt-3 text-xs text-slate-300">
+              This website is owned by{" "}
+              <Link
+                href="/carlos-eden-lingan-borja/"
+                className="font-semibold text-white underline decoration-sky-400/80 underline-offset-4 transition-colors hover:text-sky-300"
+              >
+                CARLOS EDEN LINGAN BORJA
+              </Link>
+              .
+            </p>
+            <p className="mt-1.5 text-xs text-slate-400">
+              {LEGAL_OWNER.location} ·{" "}
               <a href={`mailto:${LEGAL_OWNER.email}`} className="underline hover:text-white">
                 {LEGAL_OWNER.email}
               </a>
@@ -75,7 +85,7 @@ export default function Footer() {
         </div>
 
         <div className="mt-10 border-t border-slate-800 pt-6 text-xs text-slate-400">
-          © {new Date().getFullYear()} {SITE_DOMAIN} · {LEGAL_OWNER.name}. As an Amazon Associate, we earn from qualifying purchases.
+          © {new Date().getFullYear()} {SITE_DOMAIN}. As an Amazon Associate, we earn from qualifying purchases.
         </div>
       </div>
     </footer>

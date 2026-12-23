@@ -49,6 +49,7 @@ export async function GET(
     { path: "/terms-of-service/", changefreq: "yearly", priority: "0.3" },
     { path: "/affiliate-disclosure/", changefreq: "yearly", priority: "0.3" },
     { path: "/legal-notice/", changefreq: "yearly", priority: "0.3" },
+    { path: "/carlos-eden-lingan-borja/", changefreq: "yearly", priority: "0.7" },
     { path: "/contact/", changefreq: "yearly", priority: "0.3" },
     ...CLUSTERS.map((c) => ({
       path: `/category/${c.id}/`,
